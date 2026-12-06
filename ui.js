@@ -52,8 +52,8 @@ var UI = window.UI = {
     else if(e.t === 'picked'){ onPicked(e); }
     else if(e.t === 'dlprompt'){ dlPromptData = e; page='dlprompt'; render(); }
   },
-  go: function(p){ page = p; pageArg=null; render(); },
-  reloadPage: function(){ render(); }
+  go: function(p){ page = p; pageArg=null; refreshState(); refreshDls(); refreshOta(); render(); },
+  reloadPage: function(){ refreshState(); render(); }
 };
 
 /* ==================== TOP BAR ==================== */
@@ -73,6 +73,7 @@ function renderTop(){
   var wrap = el('<div class="addrwrap"></div>');
   var addr = el('<div class="addr"></div>');
   var url = t ? (t.url||'') : '';
+  if(url.indexOf('about:')===0 || url.indexOf('data:')===0) url = '';
   var secure = url.indexOf('https://') === 0;
   var lock = el('<span class="lock">'+(url ? (secure ? '🔒' : '⚠️') : '🔍')+'</span>');
   addr.appendChild(lock);
@@ -82,6 +83,15 @@ function renderTop(){
   inp.value = wasFocused ? wasVal : url;
   inp.setAttribute('autocomplete','off'); inp.setAttribute('autocorrect','off');
   inp.setAttribute('autocapitalize','none'); inp.setAttribute('spellcheck','false');
+  var esel = document.createElement('select');
+  esel.className = 'esel';
+  var curEng = (S && S.settings && S.settings.searchEngine) || 'google';
+  [['google','Google'],['duckduckgo','DuckDuckGo'],['firefox','Firefox'],['bing','Bing']].forEach(function(o){
+    var op = document.createElement('option'); op.value=o[0]; op.textContent=o[1];
+    if(o[0]===curEng) op.selected = true; esel.appendChild(op);
+  });
+  esel.onchange = function(){ cmd({a:'set', k:'searchEngine', v:esel.value}); };
+  addr.appendChild(esel);
   addr.appendChild(inp);
   if(t && t.incognito) addr.appendChild(el('<span class="inc">🕶</span>'));
   var prog = el('<div class="prog"><div id="progf"></div></div>');
@@ -697,7 +707,7 @@ function sheetSettings(body){
   var hr = el('<div class="srow"><div class="l"><div class="t">Homepage</div>'+
     '<div class="d">Opened for new tabs and the Home button</div></div></div>');
   var hi = document.createElement('input');
-  hi.type='text'; hi.placeholder='https://www.google.com'; hi.value = st.homepage||'';
+  hi.type='text'; hi.placeholder='Blank start page (leave empty)'; hi.value = st.homepage||'';
   hi.onchange = function(){ cmd({a:'set', k:'homepage', v:hi.value.trim()}); };
   hr.appendChild(hi);
   body.appendChild(hr);
@@ -736,7 +746,7 @@ function sheetSettings(body){
   c3.onclick = function(){ if(confirm('Clear all browsing history?')) cmd({a:'hist.clear'}); };
   pr.appendChild(c1); pr.appendChild(c2); pr.appendChild(c3);
   body.appendChild(pr);
-  body.appendChild(el('<div class="verline">Smiley Browser · version 1.3</div>'));
+  body.appendChild(el('<div class="verline">Smiley Browser · version 1.4</div>'));
 }
 
 /* ---------- update ---------- */
