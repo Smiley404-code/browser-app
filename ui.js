@@ -106,12 +106,15 @@ function renderTop(){
     clearTimeout(suggTimer);
     suggTimer = setTimeout(function(){ showSugg(inp, sugg); }, 180);
   });
+  function doGo(){
+    sugg.style.display='none'; cmd({a:'tb.expand', on:false}); inp.blur();
+    cmd({a:'nav', id:-1, url:inp.value});
+  }
+  inp.setAttribute('enterkeyhint','search');
   inp.addEventListener('keydown', function(ev){
-    if(ev.key === 'Enter'){
-      sugg.style.display='none'; cmd({a:'tb.expand', on:false}); inp.blur();
-      cmd({a:'nav', id:-1, url:inp.value});
-    }
+    if(ev.key === 'Enter' || ev.keyCode === 13){ ev.preventDefault(); doGo(); }
   });
+  inp.addEventListener('keyup', function(ev){ if(ev.keyCode === 13 && ev.key !== 'Enter'){ doGo(); } });
   inp.addEventListener('blur', function(){
     setTimeout(function(){ sugg.style.display='none'; cmd({a:'tb.expand', on:false});
       var t2 = activeTab(); if(t2 && inp.value !== t2.url) inp.value = t2.url||''; }, 220);
@@ -147,6 +150,13 @@ function setProgress(p){
   if(f) f.style.width = (p >= 100 ? 0 : p) + '%';
 }
 
+var THUMBS = {};
+function refreshThumbs(){ try { if(hasNative && Android.getThumbs) THUMBS = jparse(Android.getThumbs(), {}); } catch(e){} }
+function dbgLine(){
+  var n = allTabs().length;
+  var ids = allTabs().map(function(t){ return t.id; }).join(',');
+  return 'debug: tabs='+n+' active='+(S?S.activeId:'?')+' ids=['+ids+'] state#'+(S&&S.seq!=null?S.seq:'-')+(S&&S.err?' ERR '+S.err:'')+' v1.5';
+}
 function allTabs(){ return (S && S.tabs) || []; }
 
 function activeTab(){
@@ -211,6 +221,8 @@ var dlPromptData = null;
 function renderSheet(){
   applyTheme();
   app.innerHTML = '';
+  document.body.classList.toggle('half', page==='dlprompt');
+  if(page==='dlprompt'){ renderDlHalf(); return; }
   var sh = el('<div class="sheet"></div>');
   var titles = {tabs:'Tabs', menu:'Menu', downloads:'Downloads', history:'History',
     bookmarks:'Bookmarks', update:'App update', settings:'Settings', storage:'Download storage', dlprompt:'Download'};
@@ -296,7 +308,7 @@ var dragId = null;
 
 function sheetTabs(body){
   var act = el('<div class="sh-actions"></div>');
-  var lay = tabsLayout || (S && S.settings.tabLayout) || 'grid';
+  var lay = tabsLayout || (S && S.settings && S.settings.tabLayout) || 'grid';
   var cg = el('<button class="chip'+(lay==='grid'?' on':'')+'">Grid</button>');
   cg.onclick = function(){ tabsLayout='grid'; cmd({a:'set', k:'tabLayout', v:'grid'}); render(); };
   var cl = el('<button class="chip'+(lay==='list'?' on':'')+'">List</button>');
@@ -308,6 +320,8 @@ function sheetTabs(body){
   act.appendChild(cg); act.appendChild(cl); act.appendChild(nw); act.appendChild(inc);
   body.parentNode.insertBefore(act, body);
 
+  refreshThumbs();
+  body.parentNode.insertBefore(el('<div class="dbg">'+esc(dbgLine())+'</div>'), body);
   var tlist = allTabs();
   if(!tlist.length){ body.appendChild(el('<div class="empty">No tabs</div>')); return; }
   var cont = el(lay==='grid' ? '<div class="grid"></div>' : '<div class="list"></div>');
@@ -341,7 +355,9 @@ function tabCard(tab){
     (tab.category?'<span class="badge">'+esc(tab.category)+'</span>':'')+'</div>';
   c.appendChild(el(badges));
   var letter = (tab.title||'?').trim().charAt(0).toUpperCase() || '?';
-  c.appendChild(el('<div class="thumb">'+esc(letter)+'</div>'));
+  var th = THUMBS[String(tab.id)];
+  if(th){ var tdv = el('<div class="thumb"></div>'); tdv.style.backgroundImage='url('+th+')'; tdv.style.backgroundSize='cover'; tdv.style.backgroundPosition='top center'; c.appendChild(tdv); }
+  else c.appendChild(el('<div class="thumb">'+esc(letter)+'</div>'));
   c.appendChild(el('<div class="t">'+esc(tab.title||'New tab')+'</div>'));
   c.appendChild(el('<div class="u">'+esc(host(tab.url))+'</div>'));
   c.appendChild(tabOps(tab));
@@ -461,7 +477,7 @@ function tabDlHeader(body){
   var box = el('<div class="dl"></div>');
   box.appendChild(el('<div class="name">'+esc(t.title||'Current tab')+(t.incognito?' 🕶':'')+'</div>'));
   box.appendChild(el('<div class="meta">Downloads from this tab go to:</div>'));
-  box.appendChild(el('<div class="meta" style="font-size:12px;color:var(--txt)">📁 '+esc(t.folderLabel || (S&&S.settings.folderLabel) || 'Internal Storage/Download/Smiley Browser')+(t.folderLabel?'':' (common default)')+'</div>'));
+  box.appendChild(el('<div class="meta" style="font-size:12px;color:var(--txt)">📁 '+esc(t.folderLabel || (S&&S.settings&&S.settings.folderLabel) || 'Internal Storage/Download/Smiley Browser')+(t.folderLabel?'':' (common default)')+'</div>'));
   var row = el('<div class="row"></div>');
   var ch = el('<button>'+(t.folderLabel?'Change tab folder':'Set tab folder')+'</button>');
   ch.onclick = function(){ cmd({a:'tab.changeFolder', id:t.id}); };
@@ -746,7 +762,8 @@ function sheetSettings(body){
   c3.onclick = function(){ if(confirm('Clear all browsing history?')) cmd({a:'hist.clear'}); };
   pr.appendChild(c1); pr.appendChild(c2); pr.appendChild(c3);
   body.appendChild(pr);
-  body.appendChild(el('<div class="verline">Smiley Browser · version 1.4</div>'));
+  body.appendChild(el('<div class="verline">Smiley Browser · version 1.5</div>'));
+  body.appendChild(el('<div class="dbg">'+esc(dbgLine())+'</div>'));
 }
 
 /* ---------- update ---------- */
@@ -818,45 +835,46 @@ function sheetStorage(body){
 }
 
 /* ---------- download prompt ---------- */
-function sheetDlPrompt(body){
+function renderDlHalf(){
   var d = dlPromptData || {};
-  var w = el('<div class="dlp"></div>');
-  w.appendChild(el('<div class="fname">'+esc(d.name||'file')+'</div>'));
-  w.appendChild(el('<div class="fmeta">'+esc(d.mime||'unknown type')+
-    (d.size>0 ? ' · '+fmtBytes(d.size) : ' · size unknown')+'</div>'));
-  if(d.warn){
-    w.appendChild(el('<div class="warnbox">⚠ This file type can harm your device. Only download it if you trust the source.</div>'));
-  }
-  var kv = el('<div></div>');
-  kv.appendChild(el('<div class="kv"><span>From tab</span><span>'+esc(d.tab||'')+'</span></div>'));
-  kv.appendChild(el('<div class="kv"><span>Category</span><span>'+esc(d.category||'Other Downloads')+'</span></div>'));
-  kv.appendChild(el('<div class="kv"><span>Save to</span><span>📁 '+esc(d.dest||'')+'</span></div>'));
-  w.appendChild(kv);
+  var wrap = el('<div class="halfwrap"></div>');
+  var back = el('<div class="halfback"></div>');
+  back.onclick = function(){ cmd({a:'dl.confirm', action:'cancel'}); };
+  var pan = el('<div class="halfpanel dlp"></div>');
+  pan.appendChild(el('<div class="grab"></div>'));
+  pan.appendChild(el('<div class="fname">'+esc(d.name||'file')+'</div>'));
+  pan.appendChild(el('<div class="fmeta">'+esc(d.mime||'unknown type')+
+    (d.size>0 ? ' \u00b7 '+fmtBytes(d.size) : ' \u00b7 size unknown')+'</div>'));
+  if(d.warn) pan.appendChild(el('<div class="warnbox">\u26a0 This file type can harm your device. Only download it if you trust the source.</div>'));
+  pan.appendChild(el('<div class="kv"><span>Save to</span><span>\ud83d\udcc1 '+esc(d.dest||'')+'</span></div>'));
+  pan.appendChild(el('<div class="kv"><span>Type</span><span>'+esc(d.category||'Other Downloads')+'</span></div>'));
+  pan.appendChild(el('<div class="kv"><span>From tab</span><span>'+esc(d.tab||'')+'</span></div>'));
   var row = el('<div class="btnrow"></div>');
   var dl = el('<button class="btn">Download</button>');
   dl.onclick = function(){ cmd({a:'dl.confirm', action:'default'}); };
-  row.appendChild(dl);
-  w.appendChild(row);
-  var row2 = el('<div class="btnrow"></div>');
-  var br = el('<button class="btn ghost">Browse phone storage</button>');
-  br.onclick = function(){ cmd({a:'dl.confirm', action:'browse'}); };
-  var ch = el('<button class="btn ghost">Change tab destination</button>');
-  ch.onclick = function(){ cmd({a:'dl.confirm', action:'tabfolder'}); };
-  row2.appendChild(br); row2.appendChild(ch);
-  w.appendChild(row2);
-  var row3 = el('<div class="btnrow"></div>');
-  var mk = el('<button class="btn ghost">Create new folder</button>');
-  mk.onclick = function(){
-    var n = prompt('New folder name', 'My Downloads');
-    if(!n) return;
-    var forTab = confirm('Remember this folder for the current tab?\nOK = remember for this tab, Cancel = this download only');
-    cmd({a:'dl.mkdir', name:n, scope: forTab ? 'tab' : 'once'});
-  };
   var ca = el('<button class="btn ghost">Cancel</button>');
   ca.onclick = function(){ cmd({a:'dl.confirm', action:'cancel'}); };
-  row3.appendChild(mk); row3.appendChild(ca);
-  w.appendChild(row3);
-  body.appendChild(w);
+  row.appendChild(dl); row.appendChild(ca);
+  pan.appendChild(row);
+  var row2 = el('<div class="btnrow"></div>');
+  var br = el('<button class="btn ghost">Choose folder (this time)</button>');
+  br.onclick = function(){ cmd({a:'dl.confirm', action:'browse'}); };
+  var ch = el('<button class="btn ghost">Set default folder for this tab</button>');
+  ch.onclick = function(){ cmd({a:'dl.confirm', action:'tabfolder'}); };
+  row2.appendChild(br); row2.appendChild(ch);
+  pan.appendChild(row2);
+  var mkrow = el('<div class="mkrow"></div>');
+  var mi = document.createElement('input'); mi.type='text'; mi.placeholder='New folder name';
+  var mt = el('<button class="btn ghost">Create + tab default</button>');
+  mt.onclick = function(){ if(mi.value.trim()) cmd({a:'dl.mkdir', name:mi.value.trim(), scope:'tab'}); };
+  var mo = el('<button class="btn ghost">Create (once)</button>');
+  mo.onclick = function(){ if(mi.value.trim()) cmd({a:'dl.mkdir', name:mi.value.trim(), scope:'once'}); };
+  mkrow.appendChild(mi); mkrow.appendChild(mt); mkrow.appendChild(mo);
+  pan.appendChild(mkrow);
+  wrap.appendChild(back); wrap.appendChild(pan);
+  app.appendChild(wrap);
 }
+
+function sheetDlPrompt(body){ renderDlHalf(); }
 
 })();
