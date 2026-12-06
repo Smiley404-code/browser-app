@@ -58,7 +58,7 @@ input,select { font-family:inherit; }
 .chip:active { opacity:.8; }
 
 /* menu */
-.menu-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.menu-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
 .menu-item { background:var(--bg2); border:1px solid var(--line); border-radius:14px; padding:14px;
   display:flex; align-items:center; gap:10px; font-size:14px; color:var(--txt); text-align:left; }
 .menu-item .ic { font-size:18px; width:26px; text-align:center; }
@@ -66,7 +66,7 @@ input,select { font-family:inherit; }
 .menu-item.full { grid-column:1 / -1; }
 
 /* tabs switcher */
-.grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
 .list { display:flex; flex-direction:column; gap:8px; }
 .tcard { background:var(--bg2); border:1px solid var(--line); border-radius:14px; padding:10px; position:relative; }
 .tcard.active { border-color:var(--accent); }
@@ -146,3 +146,17 @@ input,select { font-family:inherit; }
 .verline { text-align:center; color:var(--txt2); font-size:11px; padding:18px 0 4px; }
 
 .addr .esel { background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:8px; font-size:11px; padding:2px 2px; max-width:74px; }
+
+.dbg { font:10px monospace; color:var(--txt2); padding:4px 14px; word-break:break-all; }
+body.half { background:transparent; }
+.halfwrap { height:100vh; display:flex; flex-direction:column; }
+.halfback { flex:1; background:rgba(0,0,0,.45); }
+.halfpanel { background:var(--bg); border-radius:18px 18px 0 0; padding:8px 16px 18px; max-height:62vh; overflow-y:auto; border-top:1px solid var(--line); animation:slideup .22s ease-out; }
+@keyframes slideup { from { transform:translateY(100%); } to { transform:translateY(0); } }
+.halfpanel .grab { width:40px; height:4px; border-radius:2px; background:var(--line); margin:4px auto 10px; }
+.halfpanel .btnrow { display:flex; gap:8px; margin-top:10px; }
+.halfpanel .btnrow .btn { flex:1; }
+.mkrow { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+.mkrow input { flex:1 1 100%; background:var(--bg2); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:14px; }
+.mkrow .btn { flex:1; font-size:12px; }
+.tcard{min-width:0;}
