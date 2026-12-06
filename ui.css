@@ -144,3 +144,5 @@ input,select { font-family:inherit; }
 
 .empty { text-align:center; color:var(--txt2); padding:40px 0; font-size:13px; }
 .verline { text-align:center; color:var(--txt2); font-size:11px; padding:18px 0 4px; }
+
+.addr .esel { background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:8px; font-size:11px; padding:2px 2px; max-width:74px; }
