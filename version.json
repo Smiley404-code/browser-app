@@ -1,11 +1,11 @@
 {
- "stamp": "20261206-1700",
- "label": "1.5",
- "minApk": 6,
- "apkUrl": "https://drive.google.com/file/d/11jXFwOSa9fURQLKTMvgMlFQviLJ8qjF_/view",
+ "stamp": "20261208-0310",
+ "label": "1.6",
+ "minApk": 7,
+ "apkUrl": "https://drive.google.com/file/d/1DnLuzQykU7nnMsZ5wTdVlHGjKM_tQkY2/view",
  "files": {
   "ui.html": "43486a4b2b47560fc6c7bc0add28d9fb70cbe3d5d5c72328d86713dce01d0ddd",
   "ui.css": "f5c88efc743a4c7711377e6f8d9f3b0402a4c9d1bcd6dfb7ea936b5e42a02279",
-  "ui.js": "52a0995c5e07139a3ce6edd037d8c75ee070e9b6b59055f5f64410ffc2559509"
+  "ui.js": "c85e6e2d6b97445d7b0e9fc792aff97b2cd3134d56e666390e189730094370c2"
  }
 }

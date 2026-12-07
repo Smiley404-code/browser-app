@@ -51,6 +51,7 @@ var UI = window.UI = {
     else if(e.t === 'progress'){ if(ROLE==='top') setProgress(e.p); }
     else if(e.t === 'picked'){ onPicked(e); }
     else if(e.t === 'dlprompt'){ dlPromptData = e; page='dlprompt'; render(); }
+    else if(e.t === 'folderpick'){ fpData = e; page='folderpick'; render(); }
   },
   go: function(p){ page = p; pageArg=null; refreshState(); refreshDls(); refreshOta(); render(); },
   reloadPage: function(){ refreshState(); render(); }
@@ -155,7 +156,7 @@ function refreshThumbs(){ try { if(hasNative && Android.getThumbs) THUMBS = jpar
 function dbgLine(){
   var n = allTabs().length;
   var ids = allTabs().map(function(t){ return t.id; }).join(',');
-  return 'debug: tabs='+n+' active='+(S?S.activeId:'?')+' ids=['+ids+'] state#'+(S&&S.seq!=null?S.seq:'-')+(S&&S.err?' ERR '+S.err:'')+' v1.5';
+  return 'debug: tabs='+n+' active='+(S?S.activeId:'?')+' ids=['+ids+'] state#'+(S&&S.seq!=null?S.seq:'-')+(S&&S.err?' ERR '+S.err:'')+' v1.6';
 }
 function allTabs(){ return (S && S.tabs) || []; }
 
@@ -217,6 +218,7 @@ setInterval(function(){ if(ROLE==='sheet' && page==='downloads'){ refreshDls(); 
 
 /* ==================== SHEET ==================== */
 var dlPromptData = null;
+var fpData = null;
 
 function renderSheet(){
   applyTheme();
@@ -225,7 +227,7 @@ function renderSheet(){
   if(page==='dlprompt'){ renderDlHalf(); return; }
   var sh = el('<div class="sheet"></div>');
   var titles = {tabs:'Tabs', menu:'Menu', downloads:'Downloads', history:'History',
-    bookmarks:'Bookmarks', update:'App update', settings:'Settings', storage:'Download storage', dlprompt:'Download'};
+    bookmarks:'Bookmarks', update:'App update', settings:'Settings', storage:'Download storage', dlprompt:'Download', folderpick:'Choose folder'};
   var head = el('<div class="sh-head"></div>');
   head.appendChild(el('<h2>'+esc(titles[page]||page)+'</h2>'));
   var cls = el('<button class="sh-close">✕</button>');
@@ -243,6 +245,7 @@ function renderSheet(){
   else if(page==='bookmarks') sheetBookmarks(body);
   else if(page==='settings') sheetSettings(body);
   else if(page==='storage') sheetStorage(body);
+  else if(page==='folderpick') sheetFolderpick(body);
   else if(page==='dlprompt') sheetDlPrompt(body);
   else if(page==='update') sheetUpdate(body);
 }
@@ -762,7 +765,7 @@ function sheetSettings(body){
   c3.onclick = function(){ if(confirm('Clear all browsing history?')) cmd({a:'hist.clear'}); };
   pr.appendChild(c1); pr.appendChild(c2); pr.appendChild(c3);
   body.appendChild(pr);
-  body.appendChild(el('<div class="verline">Smiley Browser · version 1.5</div>'));
+  body.appendChild(el('<div class="verline">Smiley Browser · version 1.6</div>'));
   body.appendChild(el('<div class="dbg">'+esc(dbgLine())+'</div>'));
 }
 
@@ -793,10 +796,10 @@ function sheetStorage(body){
     esc(st.folderLabel || 'Internal Storage/Download/Smiley Browser')+'</div>'));
   body.appendChild(el('<div class="empty" style="padding:14px 0">Every new download from every tab is saved here automatically. You will not be asked each time unless you turn on “Ask every time”.</div>'));
 
-  var r1 = el('<button class="btn" style="width:100%;margin-top:6px">Browse phone storage</button>');
-  r1.onclick = function(){ if(hasNative) Android.pickFolder('settings'); };
+  var r1 = el('<button class="btn" style="width:100%;margin-top:6px">Choose or create a folder</button>');
+  r1.onclick = function(){ cmd({a:'fp.open', req:'settings', root:'downloads', back:'storage'}); };
   body.appendChild(r1);
-  var hint = el('<div class="empty" style="padding:12px 0">Tip: in the picker you can create a new folder with the ⋮ menu, then choose “Use this folder”.</div>');
+  var hint = el('<div class="empty" style="padding:12px 0">Pick any folder inside the Smiley Browser area, or create a new one. Everything stays inside the app, no system file picker.</div>');
   body.appendChild(hint);
   var r2 = el('<button class="btn ghost" style="width:100%;margin-top:6px">Reset to default (Download/Smiley Browser)</button>');
   r2.onclick = function(){ cmd({a:'set', k:'resetFolder', v:true}); render(); };
@@ -832,6 +835,53 @@ function sheetStorage(body){
     }
     body.appendChild(r);
   });
+}
+
+/* ---------- in-app folder picker ---------- */
+function fpReqTitle(req){
+  if(req === 'once') return 'Choose a folder for this download';
+  if(req === 'tab') return 'Default folder for this tab';
+  if(req && req.indexOf('redest:') === 0) return 'Save this download in';
+  if(req && req.indexOf('tabset:') === 0) return 'Default folder for this tab';
+  if(req && req.indexOf('cat:') === 0) return 'Folder for ' + req.slice(4);
+  return 'Default download folder';
+}
+function sheetFolderpick(body){
+  var fp = fpData || {req:'settings', root:'downloads', path:'Download/Smiley Browser', back:''};
+  var data = hasNative ? jparse(Android.getFolders(fp.root, fp.path), null) :
+    (window.__folders || {root:fp.root, path:fp.path, label:'Internal Storage/'+fp.path, folders:['Wallpapers','Music'], canUp:false});
+  if(data && data.path) fp.path = data.path;
+  body.appendChild(el('<div class="empty" style="padding:2px 0 10px">'+esc(fpReqTitle(fp.req))+'</div>'));
+  body.appendChild(el('<div class="menu-item full"><span class="ic">\ud83d\udcc1</span>'+esc((data && data.label) || ('Internal Storage/'+fp.path))+'</div>'));
+  if(data && data.canUp){
+    var up = el('<div class="hrow"><div class="tt"><div class="t">\u2b06 ..</div></div></div>');
+    up.onclick = function(){
+      var p = fp.path; var i = p.lastIndexOf('/');
+      cmd({a:'fp.nav', req:fp.req, root:fp.root, path:i>0?p.slice(0,i):p, back:fp.back||''});
+    };
+    body.appendChild(up);
+  }
+  ((data && data.folders) || []).forEach(function(name){
+    var r = el('<div class="hrow"><div class="tt"><div class="t">\ud83d\udcc1 '+esc(name)+'</div></div></div>');
+    r.onclick = function(){ cmd({a:'fp.nav', req:fp.req, root:fp.root, path:fp.path+'/'+name, back:fp.back||''}); };
+    body.appendChild(r);
+  });
+  if(!data || !(data.folders || []).length){
+    body.appendChild(el('<div class="empty" style="padding:8px 0">No subfolders here yet</div>'));
+  }
+  var mk = el('<div class="mkrow"></div>');
+  var mi = document.createElement('input'); mi.type='text'; mi.placeholder='New folder name';
+  var mb = el('<button class="btn ghost">Create</button>');
+  mb.onclick = function(){ var n = mi.value.trim(); if(n) cmd({a:'fp.mkdir', req:fp.req, rel:fp.path, name:n, back:fp.back||''}); };
+  mk.appendChild(mi); mk.appendChild(mb);
+  body.appendChild(mk);
+  var row = el('<div class="btnrow" style="margin-top:10px"></div>');
+  var use = el('<button class="btn">Use this folder</button>');
+  use.onclick = function(){ cmd({a:'fp.select', req:fp.req, rel:fp.path, back:fp.back||''}); };
+  var ca = el('<button class="btn ghost">Cancel</button>');
+  ca.onclick = function(){ cmd({a:'fp.cancel', req:fp.req}); };
+  row.appendChild(use); row.appendChild(ca);
+  body.appendChild(row);
 }
 
 /* ---------- download prompt ---------- */
